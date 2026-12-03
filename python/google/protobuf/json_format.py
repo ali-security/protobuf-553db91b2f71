@@ -652,9 +652,10 @@ class _Parser(object):
       self._ConvertWrapperMessage(value['value'], sub_message,
                                   '{0}.value'.format(path))
     elif full_name in _WKTJSONMETHODS:
-      methodcaller(_WKTJSONMETHODS[full_name][1], value['value'], sub_message,
-                   '{0}.value'.format(path))(
-                       self)
+      # For well-known types (including nested Any), use ConvertMessage
+      # to ensure recursion depth is properly tracked
+      self.ConvertMessage(value['value'], sub_message,
+                          '{0}.value'.format(path))
     else:
       del value['@type']
       self._ConvertFieldValuePair(value, sub_message, path)
@@ -675,9 +676,9 @@ class _Parser(object):
   def _ConvertValueMessage(self, value, message, path):
     """Convert a JSON representation into Value message."""
     if isinstance(value, dict):
-      self._ConvertStructMessage(value, message.struct_value, path)
+      self.ConvertMessage(value, message.struct_value, path)
     elif isinstance(value, list):
-      self._ConvertListValueMessage(value, message.list_value, path)
+      self.ConvertMessage(value, message.list_value, path)
     elif value is None:
       message.null_value = 0
     elif isinstance(value, bool):
@@ -697,8 +698,8 @@ class _Parser(object):
           value, path))
     message.ClearField('values')
     for index, item in enumerate(value):
-      self._ConvertValueMessage(item, message.values.add(),
-                                '{0}[{1}]'.format(path, index))
+      self.ConvertMessage(item, message.values.add(),
+                          '{0}[{1}]'.format(path, index))
 
   def _ConvertStructMessage(self, value, message, path):
     """Convert a JSON representation into Struct message."""
@@ -709,8 +710,8 @@ class _Parser(object):
     # there are no values.
     message.Clear()
     for key in value:
-      self._ConvertValueMessage(value[key], message.fields[key],
-                                '{0}.{1}'.format(path, key))
+      self.ConvertMessage(value[key], message.fields[key],
+                          '{0}.{1}'.format(path, key))
     return
 
   def _ConvertWrapperMessage(self, value, message, path):
